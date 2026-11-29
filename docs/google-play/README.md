@@ -91,14 +91,17 @@ python tools/play.py   # графика для Play (нужен pip install pill
 | Поле | Значение |
 |---|---|
 | App category | App → **Finance** |
-| Tags (до 5) | из списка Play выберите ближайшие к: **Budgeting**, **Expense tracking**, **Personal finance**, **Money management**, **Savings** |
+| Tags (до 5) | **Personal finance**, **Finance**, **Self-help**, **Lifestyle**, **Productivity** |
 | Email address | *ваш публичный email* — обязательно, его увидят все |
 | Website | `https://bigdevwhale.github.io/stillcraft/apps/pennyling/` |
 | Phone | пусто |
 | External marketing | можно оставить включённым |
 
-**Теги.** Только про бюджет, траты и накопления. Не брать Banking, Investing, Stocks, Crypto, Loans, Payments —
-этого в приложении нет, а лишние теги вредят выдаче и могут вызвать вопросы о финансовых функциях.
+**Теги.** Personal finance — суть: личный бюджет, траты, паёк до зарплаты. Finance — категория. Self-help —
+привычка осознанно тратить: «Стоило того?», чердак желаний, разбор недели. Lifestyle — учёт, встроенный в быт и
+превращённый в уютную игру. Productivity — быстрые записи, регулярные платежи, прогноз и статистика. Не брать
+Mobile banking, Mobile payment, Loan, Investment, Cryptocurrency, Insurance — этого в приложении нет, а такие теги
+вредят выдаче и могут вызвать вопросы о финансовых функциях. Calculator и Notebook — тоже мимо.
 
 **Имя разработчика** (Settings → Developer account) — **Stillcraft**, одинаковое для всех приложений:
 тогда Play сам покажет под карточкой «Другие приложения этого разработчика».
