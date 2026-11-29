@@ -3,7 +3,7 @@
 <h1 align="center">Pennyling</h1>
 
 <p align="center">A money tracker in a cozy burrow, where pets keep the books.<br>
-<a href="https://bigdevwhale.github.io/stillcraft/apps/pennyling/">Website</a> · <a href="https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk">Download APK</a> · <a href="README.ru.md">Русский</a></p>
+<a href="https://bigdevwhale.github.io/stillcraft/apps/pennyling/">Website</a> · <a href="https://play.google.com/store/apps/details?id=app.pennyling">Google Play</a> · <a href="https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk">Download APK</a> · <a href="README.ru.md">Русский</a></p>
 
 The month from payday to payday is a winter to live through. Your budget is the pantry; every day gets its ration of acorns, and snow piles up outside the window as the month runs out. Each spending category has a keeper – a squirrel for groceries, a raccoon for cafés, a beaver for the home – who hatches from its first records and grows with every honest entry. Ten more turn up for good habits.
 
@@ -28,7 +28,7 @@ The month from payday to payday is a winter to live through. Your budget is the 
 
 ## Install
 
-Download [Pennyling.apk](https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk) on a phone with Android 9 or later, open it and allow installs from that source when Android asks.
+Get it on **[Google Play](https://play.google.com/store/apps/details?id=app.pennyling)**, or download [Pennyling.apk](https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk) on a phone with Android 9 or later, open it and allow installs from that source when Android asks.
 
 ## Privacy
 

@@ -3,7 +3,7 @@
 <h1 align="center">Pennyling</h1>
 
 <p align="center">Учёт денег в уютной норке, где книгу ведут питомцы.<br>
-<a href="https://bigdevwhale.github.io/stillcraft/apps/pennyling/">Сайт</a> · <a href="https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk">Скачать APK</a> · <a href="README.md">English</a></p>
+<a href="https://bigdevwhale.github.io/stillcraft/apps/pennyling/">Сайт</a> · <a href="https://play.google.com/store/apps/details?id=app.pennyling">Google Play</a> · <a href="https://github.com/bigdevwhale/pennyling/releases/latest/download/Pennyling.apk">Скачать APK</a> · <a href="README.md">English</a></p>
 
 Месяц от зарплаты до зарплаты – это зима, которую надо пережить. Бюджет – запас в кладовой, каждый день у вас свой паёк желудей, а к концу месяца за окном наметает снег. У каждой категории трат есть хранитель: белка ведёт продукты, енот – кафе, бобр – дом. Он вылупляется из первых записей и растёт с каждой честной записью. Ещё десять питомцев появляются за полезные привычки.
 
