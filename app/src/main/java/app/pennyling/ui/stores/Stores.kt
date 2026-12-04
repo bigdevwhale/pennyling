@@ -37,6 +37,7 @@ import app.pennyling.data.Tx
 import app.pennyling.data.Wish
 import app.pennyling.domain.Bills
 import app.pennyling.domain.Notice
+import app.pennyling.domain.weekStart
 import app.pennyling.domain.Span
 import app.pennyling.domain.Stats
 import app.pennyling.domain.count
@@ -238,9 +239,14 @@ fun CellarPage(d: Data, nav: Nav) {
             }
         }
         Text(tr("Регулярные платежи записываются сами в свой день и заранее откладываются из пайка.", "Regular payments log themselves on their day and are kept aside from the ration in advance."), style = T.small, modifier = Modifier.padding(top = 8.dp))
-        val stale = subs.filter { it.active && d.today - it.checked > 90 }
+        // the review comes every three months; but while the week's quest asks for it, any subscription not yet
+        // checked this week can be looked at (#26)
+        val monday = weekStart(d.today)
+        val quest = d.s.questWeek == monday && "review2" in d.s.quests && "review2" !in d.s.questsDone
+        val due = subs.filter { it.active && d.today - it.checked > 90 }
+        val stale = due.ifEmpty { if (quest) subs.filter { it.active && it.checked < monday }.sortedBy { it.checked } else emptyList() }
         stale.firstOrNull()?.let { b -> Card(Modifier.padding(top = 12.dp)) {
-            Text(tr("Ревизия погреба", "Cellar review"), style = T.sec)
+            Text(if (due.isEmpty()) tr("Ревизия погреба · задание недели", "Cellar review · this week's quest") else tr("Ревизия погреба", "Cellar review"), style = T.sec)
             Text(tr("«${b.title}» – ${money(Bills.yearly(b))} в год. Пользуетесь?", "«${b.title}» – ${money(Bills.yearly(b))} a year. Do you use it?"), style = T.bodyB, modifier = Modifier.padding(top = 4.dp))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn(tr("Нужна", "Keep"), Modifier.weight(1f), small = true, color = C.ok) { c.write { review(b, 1) } }

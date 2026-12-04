@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.7.2] - 2026-12-04
+
+### Fixed
+- **"Review 2 subscriptions in the cellar" can be done (#26):** the cellar asked about a subscription only once every 90 days, so in most weeks the task had nothing to review. While the task is on, the cellar now asks about any subscription not yet reviewed this week. The task is no longer dealt to anyone with fewer than two subscriptions.
+
+<!-- tg
+Pennyling 1.7.2: задание «Проверить 2 подписки в погребе» теперь выполнимо – пока оно идёт, погреб спрашивает о любой подписке, которую на этой неделе ещё не проверяли.
+Если подписок меньше двух, такое задание больше не выпадает.
+-->
+
 ## [1.7.1] - 2026-11-29
 
 ### Fixed

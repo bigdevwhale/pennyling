@@ -55,10 +55,10 @@ object Quests {
     )
     val byId = all.associateBy { it.id }
 
-    /** Three quests for a week, the same for the same week. */
-    fun deal(monday: Long, hasDebt: Boolean): List<String> {
+    /** Three quests for a week, the same for the same week; none that can't be done (no debt, under two subscriptions – #26). */
+    fun deal(monday: Long, hasDebt: Boolean, hasSubs: Boolean = true): List<String> {
         val r = Rand(monday.toInt() * 7919)
-        val pool = all.filter { hasDebt || it.id != "debt1" }.toMutableList()
+        val pool = all.filter { (hasDebt || it.id != "debt1") && (hasSubs || it.id != "review2") }.toMutableList()
         return (0 until 3).map { pool.removeAt(r.int(pool.size)).id }
     }
 }

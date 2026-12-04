@@ -1,1 +1,1 @@
-Lingvale, the village of our apps, installed from Google Play now sees Pennyling: its house no longer stands with «signed differently», and the residents move in.
+The week's task «Review 2 subscriptions in the cellar» can now be done: while it is on, the cellar asks about any subscription you haven't reviewed this week. With fewer than two subscriptions the task no longer comes up.

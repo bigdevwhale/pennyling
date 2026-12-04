@@ -162,6 +162,12 @@ class EngineTest {
         assertTrue(q.progress(f) >= q.need)
     }
 
+    @Test fun noReviewQuestWithoutSubscriptions() {
+        // #26: the cellar review quest is not dealt to someone with fewer than two subscriptions
+        for (w in 0L until 200L) assertTrue("review2" !in Quests.deal(20_000 + w * 7, true, false))
+        assertTrue((0L until 200L).any { "review2" in Quests.deal(20_000 + it * 7, true, true) })
+    }
+
     @Test fun accountsInAnotherCurrency() {
         // #3: a euro pot keeps its balance in euros; totals count it by the rate
         Money.set("RUB"); Money.rates = mapOf("EUR" to 100.0)
