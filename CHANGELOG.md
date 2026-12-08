@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.8.0] - 2026-12-08
+
+- «Worth it?» can be turned off (Settings → The burrow: step the days down to «never») or asked only of spends from a set sum; with it off, the weekly «Answer 4» quest no longer comes up (#29).
+- «Make a payment» on a debt has «All of it» to fill in what is left (#25).
+
+<!-- tg
+Вопрос «Стоило того?» теперь можно выключить или задавать только о крупных тратах: Настройки → Норка.
+В платеже по долгу появилась кнопка «Всю сумму».
+-->
+
 ## [1.7.2] - 2026-12-04
 
 ### Fixed

@@ -442,6 +442,9 @@ fun DebtsPage(d: Data, nav: Nav) {
         Popup({ pay = null }) {
             Text(tr("Платёж: ${db.name}", "Payment: ${db.name}"), style = T.h2)
             MoneyField(tr("Сколько внесли", "How much"), v, { v = it })
+            // the whole of what is left in one tap (#25)
+            val left = (db.total - d.paid(db)).coerceAtLeast(0)
+            if (left > 0) Ghost(tr("Всю сумму · ${money(left)}", "All of it · ${money(left)}"), Modifier.fillMaxWidth().padding(top = 8.dp), small = true) { v = plainMoney(left) }
             Text(tr("Если платили с карты, запишите платёж ещё и как трату – так паёк будет точнее.", "If you paid by card, log it as a spend too – keeps the ration honest."), style = T.small, modifier = Modifier.padding(top = 8.dp))
             Btn(tr("Откатить", "Roll it"), Modifier.fillMaxWidth().padding(top = 14.dp), enabled = (parseMoney(v) ?: 0) > 0) { c.write { payDebt(db, parseMoney(v) ?: 0) }; pay = null }
         } }

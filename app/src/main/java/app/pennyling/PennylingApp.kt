@@ -296,7 +296,7 @@ class AppContainer(context: Context) {
         val t = clock(); val monday = weekStart(t)
         val period = Period.of(t, s.payday)
         val facts = WeekFacts(monday, txs, moves, wishes, bills, s.snow, dao.accountList(), s.budget, period.days)
-        val ids = if (s.questWeek == monday) s.quests else Quests.deal(monday, dao.debtList().any { it.done == 0L }, bills.count { it.sub && it.active && !it.income } >= 2)
+        val ids = if (s.questWeek == monday) s.quests else Quests.deal(monday, dao.debtList().any { it.done == 0L }, bills.count { it.sub && it.active && !it.income } >= 2, s.worthDays > 0)
         val doneBefore = if (s.questWeek == monday) s.questsDone else emptySet()
         val newly = ids.mapNotNull { Quests.byId[it] }.filter { it.id !in doneBefore && it.progress(facts) >= it.need }
         if (s.questWeek != monday || newly.isNotEmpty()) {

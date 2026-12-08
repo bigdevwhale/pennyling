@@ -420,7 +420,13 @@ fun SettingsPage(d: Data, nav: Nav) {
             Ghost(tr("Открыть", "Open"), Modifier.fillMaxWidth(), small = true) { nav.push(Screen.Cats) } }
         Fold(Icons.PAW, C.gold, tr("Норка", "The burrow"), tr("вопросы, чердак, муравей", "questions, attic, the ant")) {
             Text(tr("Спрашивать «Стоило того?» через", "Ask «Worth it?» after"), style = T.small)
-            Stepper(tr("${s.worthDays} дн.", "${s.worthDays} days"), { c.write { settings.update { it.copy(worthDays = (it.worthDays - 1).coerceAtLeast(1)) } } }, { c.write { settings.update { it.copy(worthDays = (it.worthDays + 1).coerceAtMost(30)) } } })
+            // down past one day the question is off (#29)
+            Stepper(if (s.worthDays <= 0) tr("не спрашивать", "never") else tr("${s.worthDays} дн.", "${s.worthDays} days"),
+                { c.write { settings.update { it.copy(worthDays = (it.worthDays - 1).coerceAtLeast(0)) } } }, { c.write { settings.update { it.copy(worthDays = (it.worthDays + 1).coerceIn(1, 30)) } } })
+            if (s.worthDays > 0) {
+                var wm by remember { mutableStateOf(if (s.worthMin > 0) plainMoney(s.worthMin) else "") }
+                MoneyField(tr("…и только о тратах от (пусто – обо всех)", "…and only of spends from (empty – all)"), wm, { wm = it; c.write { settings.update { st -> st.copy(worthMin = parseMoney(it) ?: 0) } } })
+            }
             Text(tr("Желания остывают на чердаке", "Wishes cool in the attic for"), style = T.small, modifier = Modifier.padding(top = 10.dp))
             Stepper(tr("${s.coolDays} дн.", "${s.coolDays} days"), { c.write { settings.update { it.copy(coolDays = (it.coolDays - 1).coerceAtLeast(1)) } } }, { c.write { settings.update { it.copy(coolDays = (it.coolDays + 1).coerceAtMost(90)) } } })
             var r by remember { mutableStateOf(plainMoney(s.roundTo)) }

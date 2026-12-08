@@ -30,7 +30,7 @@ data class Settings(
     val heardApps: Set<String> = emptySet(),     // packages that sent money-like notifications, to offer as banks
     val hourly: Long = 0,                        // what an hour of work brings, for «cost in hours»; 0 = off
     val roundTo: Long = 10000,                   // the ant rounds every spend up to this
-    val worthDays: Int = 7,                      // ask «was it worth it?» after this many days
+    val worthDays: Int = 7,                      // ask «was it worth it?» after this many days; 0 = never (#29)
     val coolDays: Int = 30,                      // a wish cools in the attic this long
     val evening: Int = 21,                       // hour of the evening nudge, -1 off
     val period: Long = 0,                        // start day of the period last looked at (to notice a new one)
@@ -44,6 +44,7 @@ data class Settings(
     val cardBg: Int = 0,
     val hideSums: Boolean = false,               // on shared cards
     val rates: Map<String, Double> = emptyMap(), // other currencies for accounts: main units for one of each (#3)
+    val worthMin: Long = 0,                      // ask «worth it?» only of spends from this much; 0 = of all (#29)
 ) {
     fun json(): JSONObject = JSONObject().apply {
         put("onboarded", onboarded); put("currency", currency); put("payday", payday); put("budget", budget); put("crumbs", crumbs)
@@ -55,6 +56,7 @@ data class Settings(
         put("town", town); if (!lat.isNaN()) { put("lat", lat); put("lon", lon) }; put("guessed", guessed); put("outside", outside)
         put("cardBg", cardBg); put("hideSums", hideSums)
         put("rates", JSONObject().apply { rates.forEach { (k, v) -> put(k, v) } })
+        put("worthMin", worthMin)
     }
 
     companion object {
@@ -68,7 +70,8 @@ data class Settings(
                 j.optLong("reviewed"), j.optLong("crumbDay"), j.optInt("crumbsToday"),
                 j.optString("town"), j.optDouble("lat", Double.NaN), j.optDouble("lon", Double.NaN), j.optBoolean("guessed"), j.optString("outside"),
                 j.optInt("cardBg"), j.optBoolean("hideSums"),
-                j.optJSONObject("rates")?.let { r -> r.keys().asSequence().associateWith { r.optDouble(it, 1.0) } } ?: emptyMap())
+                j.optJSONObject("rates")?.let { r -> r.keys().asSequence().associateWith { r.optDouble(it, 1.0) } } ?: emptyMap(),
+                j.optLong("worthMin"))
         }
     }
 }
