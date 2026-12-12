@@ -1,1 +1,2 @@
-The week's task «Review 2 subscriptions in the cellar» can now be done: while it is on, the cellar asks about any subscription you haven't reviewed this week. With fewer than two subscriptions the task no longer comes up.
+• The chronicle has «Dates»: pick any days on a calendar, say from the 5th to the 10th of December, and see the spending, income, categories and habits of just those days.
+• Tap the dates to change them.

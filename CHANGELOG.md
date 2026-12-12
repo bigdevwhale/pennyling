@@ -6,6 +6,14 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.9.0] - 2026-12-12
+
+- The chronicle has «Dates»: pick any days on a calendar, say from the 5th to the 10th of December, and see the spending, income, categories and habits of just those days; tap the dates to change them (#31). «All time» is now «All», so all five fit on the screen.
+
+<!-- tg
+В летописи появилась кнопка «Даты»: выберите в календаре любые дни, например с 5 по 10 декабря, и посмотрите траты, доходы и категории только за них.
+-->
+
 ## [1.8.0] - 2026-12-08
 
 - «Worth it?» can be turned off (Settings → The burrow: step the days down to «never») or asked only of spends from a set sum; with it off, the weekly «Answer 4» quest no longer comes up (#29).

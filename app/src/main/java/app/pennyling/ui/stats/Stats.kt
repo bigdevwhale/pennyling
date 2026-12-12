@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import app.pennyling.data.Tx
 import app.pennyling.domain.CatSum
 import app.pennyling.domain.Period
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.shape.RoundedCornerShape
 import app.pennyling.domain.SpanKind
 import app.pennyling.domain.Spans
 import app.pennyling.domain.Stats
@@ -79,6 +81,25 @@ import app.pennyling.ui.theme.T
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** The days of «с … по …» on a calendar (#31). */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PeriodPicker(from: Long, to: Long, onClose: () -> Unit, onPick: (Long, Long) -> Unit) {
+    fun ms(d: Long) = java.time.LocalDate.ofEpochDay(d).atStartOfDay().toInstant(java.time.ZoneOffset.UTC).toEpochMilli()
+    fun day(m: Long) = java.time.Instant.ofEpochMilli(m).atZone(java.time.ZoneOffset.UTC).toLocalDate().toEpochDay()
+    val st = androidx.compose.material3.rememberDateRangePickerState(initialSelectedStartDateMillis = ms(from), initialSelectedEndDateMillis = ms(to))
+    androidx.compose.material3.DatePickerDialog(onDismissRequest = onClose, confirmButton = {
+        androidx.compose.material3.TextButton({
+            val a = st.selectedStartDateMillis
+            if (a != null) onPick(day(a), day(st.selectedEndDateMillis ?: a)) else onClose()
+        }) { Text(tr("Показать", "Show")) }
+    }, dismissButton = { androidx.compose.material3.TextButton(onClose) { Text(tr("Отмена", "Cancel")) } }) {
+        androidx.compose.material3.DateRangePicker(st, Modifier.weight(1f), title = {
+            Text(tr("Траты с … по …", "Spending from … to …"), style = T.h3, modifier = Modifier.padding(start = 24.dp, top = 16.dp))
+        })
+    }
+}
+
 private fun delta(now: Long, was: Long): String? {
     if (was <= 0) return null
     val p = ((now - was) * 100.0 / was).roundToInt()
@@ -89,13 +110,29 @@ private fun delta(now: Long, was: Long): String? {
 fun StatsScreen(d: Data, nav: Nav) {
     var kind by rememberSaveable { mutableIntStateOf(0) }
     var back by rememberSaveable { mutableIntStateOf(0) }
+    // your own days, «с … по …» (#31): the last week until picked
+    var from by rememberSaveable { mutableStateOf(d.today - 6) }
+    var to by rememberSaveable { mutableStateOf(d.today) }
+    var picking by remember { mutableStateOf(false) }
     val sk = SpanKind.entries[kind]
-    val span = Spans.of(sk, back, d.s.payday, d.first, d.today)
-    val st = remember(d, kind, back) { Stats(d.txs, span, d.catById, d.accounts, d.bills, d.s.budget, d.s.payday) }
+    val span = if (sk == SpanKind.CUSTOM) Spans.custom(from, to) else Spans.of(sk, back, d.s.payday, d.first, d.today)
+    val st = remember(d, kind, back, from, to) { Stats(d.txs, span, d.catById, d.accounts, d.bills, d.s.budget, d.s.payday) }
+    if (picking) PeriodPicker(from, to, { picking = false }) { a, b -> from = a; to = b; picking = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Text(tr("Летопись", "Chronicle"), style = T.title, modifier = Modifier.padding(top = 10.dp))
-        ChipRow(listOf(tr("До зарплаты", "Pay period"), tr("Месяц", "Month"), tr("Год", "Year"), tr("Всё время", "All time")), kind, Modifier.padding(top = 8.dp)) { kind = it; back = 0 }
-        if (sk != SpanKind.ALL) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        ChipRow(listOf(tr("До зарплаты", "Pay period"), tr("Месяц", "Month"), tr("Год", "Year"), tr("Всё", "All"), tr("Даты", "Dates")), kind, Modifier.padding(top = 8.dp)) {
+            if (it == SpanKind.CUSTOM.ordinal && kind != it) picking = true
+            kind = it; back = 0
+        }
+        if (sk == SpanKind.CUSTOM) Row(
+            Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).clickable { picking = true }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(Icons.CAL, C.acc, 18.dp); Spacer(Modifier.width(8.dp))
+            Text(span.label, style = T.h3)
+            Text("  · " + count(span.days, "день", "дня", "дней", "day", "days"), style = T.small)
+        }
+        else if (sk != SpanKind.ALL) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clip(CircleShape).clickable { back++ }, contentAlignment = Alignment.Center) { Icon(Icons.BACK, C.ink, 20.dp) }
             Text(span.label, style = T.h3, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
             Box(Modifier.size(36.dp).clip(CircleShape).clickable(enabled = back > 0) { back-- }, contentAlignment = Alignment.Center) { Icon(Icons.NEXT, if (back > 0) C.ink else C.line, 20.dp) }
@@ -263,7 +300,7 @@ private fun CatLine(cs: CatSum, d: Data, sk: SpanKind, onClick: () -> Unit) {
         CatMark(cs.cat, 36.dp, d.pets); Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Row { Text(cs.cat?.name ?: "–", style = T.smallB, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text(money(cs.amount), style = T.smallB) }
-            if (lim > 0 && sk != SpanKind.YEAR && sk != SpanKind.ALL) {
+            if (lim > 0 && sk != SpanKind.YEAR && sk != SpanKind.ALL && sk != SpanKind.CUSTOM) {
                 Meter(cs.amount.toFloat() / lim, Modifier.padding(top = 4.dp), color = if (cs.amount > lim) C.bad else catColor(cs.cat), h = 6.dp)
                 Text(if (cs.amount > lim) tr("сверх лимита на ${money(cs.amount - lim)}", "${money(cs.amount - lim)} over the limit") else tr("из ${money(lim)}", "of ${money(lim)}"), style = T.tiny)
             } else {

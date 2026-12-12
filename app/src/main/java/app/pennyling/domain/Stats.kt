@@ -15,7 +15,7 @@ data class Span(val from: Long, val to: Long, val label: String) {
     fun before() = Span(from - days, from - 1, "")
 }
 
-enum class SpanKind { PERIOD, MONTH, YEAR, ALL }
+enum class SpanKind { PERIOD, MONTH, YEAR, ALL, CUSTOM }
 
 object Spans {
     fun of(kind: SpanKind, back: Int, payday: Int, first: Long, today: Long = today()): Span = when (kind) {
@@ -26,6 +26,15 @@ object Spans {
         SpanKind.YEAR -> { val y = LocalDate.ofEpochDay(today).year - back
             Span(LocalDate.of(y, 1, 1).toEpochDay(), LocalDate.of(y, 12, 31).toEpochDay(), "$y") }
         SpanKind.ALL -> Span(minOf(first, today), today, tr("За всё время", "All time"))
+        SpanKind.CUSTOM -> custom(today - 6, today)
+    }
+
+    /** Any days chosen by hand, «с 5 по 10 декабря» (#31); the ends may come in either order. */
+    fun custom(a: Long, b: Long): Span {
+        val from = minOf(a, b); val to = maxOf(a, b)
+        val y = LocalDate.ofEpochDay(from).year != LocalDate.ofEpochDay(to).year || LocalDate.ofEpochDay(to).year != LocalDate.now().year
+        fun f(d: Long) = fmtDayShort(d) + if (y) " " + LocalDate.ofEpochDay(d).year else ""
+        return Span(from, to, if (from == to) f(from) else "${f(from)} – ${f(to)}")
     }
 }
 
