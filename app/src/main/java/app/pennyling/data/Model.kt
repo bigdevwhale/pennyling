@@ -76,6 +76,9 @@ data class Tx(
     @ColumnInfo(defaultValue = "0") val worthDay: Long = 0,
     @ColumnInfo(defaultValue = "0") val fx: Long = 0,
     @ColumnInfo(defaultValue = "0") val toFx: Long = 0,
+    /** A spend paid in another currency from a main-currency account, on a trip (#28): its code and the sum in it. */
+    @ColumnInfo(defaultValue = "''") val ocur: String = "",
+    @ColumnInfo(defaultValue = "0") val oamt: Long = 0,
 ) {
     /** What it took from (or brought to) [accountId], in that account's currency. */
     fun own(): Long = if (fx != 0L) fx else amount
@@ -99,6 +102,8 @@ data class Bill(
     val active: Boolean = true,
     val checked: Long = 0,
     val keep: Int = 0,                // the last review: 1 keep, 2 doubt
+    /** The minute of the day it comes (#24): a salary paid at noon isn't in the purse in the morning; -1 – at the day's start. */
+    @ColumnInfo(defaultValue = "-1") val time: Int = -1,
 ) { companion object { const val MONTH = "m"; const val WEEK = "w"; const val YEAR = "y" } }
 
 /** A jar on the shelf: something saved up for. A full jar turns into an egg. */
@@ -260,7 +265,7 @@ interface Dao0 {
     @Query("DELETE FROM Heard") suspend fun wipeHeard()
 }
 
-@Database(entities = [Account::class, Cat::class, Tx::class, Bill::class, Goal::class, Debt::class, Move::class, Wish::class, Pet::class, Heard::class], version = 2)
+@Database(entities = [Account::class, Cat::class, Tx::class, Bill::class, Goal::class, Debt::class, Move::class, Wish::class, Pet::class, Heard::class], version = 3)
 abstract class Db : RoomDatabase() {
     abstract fun dao(): Dao0
 
@@ -275,6 +280,15 @@ abstract class Db : RoomDatabase() {
             }
         }
 
-        fun create(ctx: Context): Db = Room.databaseBuilder(ctx, Db::class.java, "pennyling.db").addMigrations(M1_2).build()
+        /** 2 → 3: the time a regular payment comes (#24); a spend in another currency on a trip (#28). */
+        val M2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Bill ADD COLUMN time INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE Tx ADD COLUMN ocur TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE Tx ADD COLUMN oamt INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        fun create(ctx: Context): Db = Room.databaseBuilder(ctx, Db::class.java, "pennyling.db").addMigrations(M1_2, M2_3).build()
     }
 }

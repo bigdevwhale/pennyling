@@ -162,6 +162,7 @@ fun GoalsPage(d: Data, nav: Nav) {
 fun WishesPage(d: Data, nav: Nav) {
     val c = LocalContext.current.container
     var add by remember { mutableStateOf(false) }
+    var fix by remember { mutableStateOf<Wish?>(null) }
     Page(tr("Чердак желаний", "The attic of wishes"), { nav.pop() }, action = { Text(tr("Желание", "Wish"), style = T.smallB.copy(color = C.acc), modifier = Modifier.clickable { add = true }.padding(10.dp)) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Creature("fox", app.pennyling.domain.Stage.ADULT, Pose.WORK, 92.dp)
@@ -186,7 +187,7 @@ fun WishesPage(d: Data, nav: Nav) {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Ghost(tr("Расхотелось", "Let it go"), Modifier.weight(1f), small = true) { c.write { decideWish(w, 2, null); say(tr("Не потрачено: ${money(w.price)}. Лиса довольна", "Not spent: ${money(w.price)}. The fox is pleased")) } }
                     Btn(if (ready) tr("Купить", "Buy") else tr("Купить сейчас", "Buy now"), Modifier.weight(1f), small = true, color = if (ready) C.acc else C.card2, ink = if (ready) C.accInk else C.ink) {
-                        c.write { decideWish(w, 1, null) }; nav.push(Screen.Add(amount = w.price, note = w.name)) }
+                        nav.push(Screen.Add(amount = w.price, note = w.name, wish = w.id)) }
                 }
             }
         }
@@ -196,10 +197,27 @@ fun WishesPage(d: Data, nav: Nav) {
             Card {
                 Row2(tr("Не потрачено", "Not spent"), count(let.size, "желание отпущено", "желания отпущено", "желаний отпущено", "wish let go", "wishes let go"), money(let.sumOf { it.price }))
                 Row2(tr("Куплено после раздумий", "Bought after thinking"), count(bought.size, "покупка", "покупки", "покупок", "purchase", "purchases"), money(bought.sumOf { it.price }))
-                (let + bought).sortedByDescending { it.decided }.take(8).forEach { w -> Row2(w.name, if (w.state == 2) tr("отпущено", "let go") else tr("куплено", "bought"), money(w.price)) }
+                (let + bought).sortedByDescending { it.decided }.forEach { w -> Row2(w.name, if (w.state == 2) tr("отпущено", "let go") else tr("куплено", "bought"), money(w.price)) { fix = w } }
             }
+            Text(tr("Нажмите на желание, чтобы поправить цену, вернуть его на чердак или удалить.", "Tap a wish to fix its price, take it back to the attic or delete it."), style = T.tiny, modifier = Modifier.padding(top = 6.dp))
         }
     }
+    // a decided wish can still be put right (#27): the real price, back to the attic, or away
+    fix?.let { w -> var name by remember(w) { mutableStateOf(w.name) }; var price by remember(w) { mutableStateOf(plainMoney(w.price)) }
+        Popup({ fix = null }) {
+            Text(w.name, style = T.h2)
+            val on = fmtDayShort(w.decided)
+            Text(if (w.state == 1) tr("Куплено $on", "Bought $on") else tr("Отпущено $on", "Let go $on"), style = T.small)
+            TextField(tr("Что хотелось", "What you wanted"), name, { name = it.take(40) }, "")
+            MoneyField(if (w.state == 1) tr("Сколько заплатили", "What you paid") else tr("Сколько стоило", "Price"), price, { price = it })
+            Btn(tr("Сохранить", "Save"), Modifier.fillMaxWidth().padding(top = 14.dp), enabled = name.isNotBlank() && (parseMoney(price) ?: 0) > 0) {
+                c.write { addWish(w.copy(name = name.trim(), price = parseMoney(price) ?: w.price)) }; fix = null }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Ghost(tr("Удалить", "Delete"), Modifier.weight(1f), small = true, color = C.bad) { c.write { deleteWish(w.id) }; fix = null }
+                Ghost(tr("Вернуть на чердак", "Back to the attic"), Modifier.weight(1f), small = true) { c.write { addWish(w.copy(state = 0, decided = 0)) }; fix = null }
+            }
+            if (w.state == 1) Text(tr("Запись о покупке в журнале останется – её можно поправить или удалить там.", "The purchase stays in the journal – fix or delete it there."), style = T.tiny, modifier = Modifier.padding(top = 8.dp))
+        } }
     if (add) { var name by remember { mutableStateOf("") }; var price by remember { mutableStateOf("") }; var days by remember { mutableIntStateOf(d.s.coolDays) }
         Popup({ add = false }) {
             Text(tr("Поднять на чердак", "Up to the attic"), style = T.h2)
@@ -306,6 +324,7 @@ fun BillEditor(b: Bill, d: Data, onClose: () -> Unit) {
     var every by remember(b) { mutableStateOf(b.every) }; var sub by remember(b) { mutableStateOf(b.sub) }; var income by remember(b) { mutableStateOf(b.income) }
     var next by remember(b) { mutableLongStateOf(b.next) }; var cat by remember(b) { mutableLongStateOf(b.catId) }; var acc by remember(b) { mutableLongStateOf(if (b.accountId != 0L) b.accountId else d.accounts.firstOrNull()?.id ?: 0) }
     var active by remember(b) { mutableStateOf(b.active) }
+    var time by remember(b) { mutableIntStateOf(b.time) }
     Popup(onClose) {
         Text(if (b.id == 0L) tr("Регулярный платёж", "A regular payment") else b.title, style = T.h2)
         Segments(listOf(tr("Подписка", "Subscription"), tr("Платёж", "Bill"), tr("Доход", "Income")), if (income) 2 else if (sub) 0 else 1, Modifier.padding(top = 10.dp)) { sub = it == 0; income = it == 2 }
@@ -343,6 +362,17 @@ fun BillEditor(b: Bill, d: Data, onClose: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Ghost("−", small = true) { next-- }; Text(fmtDay(next), style = T.bodyB, modifier = Modifier.weight(1f).padding(horizontal = 8.dp)); Ghost("+", small = true) { next++ }
         }
+        // what time of day it comes (#24): a salary paid in the afternoon isn't counted in the morning
+        Text(tr("Во сколько", "At what time"), style = T.sec, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Chip(tr("С начала дня", "From the day's start"), time < 0) { time = -1 }
+            Chip(tr("К определённому часу", "At a set hour"), time >= 0) { if (time < 0) time = 12 * 60 }
+        }
+        if (time >= 0) Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Ghost("−", small = true) { time = (time - 30).coerceAtLeast(0) }
+            Text("%02d:%02d".format(time / 60, time % 60), style = T.bodyB, modifier = Modifier.padding(horizontal = 14.dp))
+            Ghost("+", small = true) { time = (time + 30).coerceAtMost(23 * 60 + 30) }
+        }
         Text(tr("Категория", "Category"), style = T.sec, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         val cats = d.activeCats.filter { it.income == income }
         app.pennyling.ui.components.CatStrip(cats, cat, d.pets) { cat = it }
@@ -354,7 +384,7 @@ fun BillEditor(b: Bill, d: Data, onClose: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (b.id != 0L) Ghost(tr("Удалить", "Delete"), Modifier.weight(1f), color = C.bad) { c.write { deleteBill(b.id) }; onClose() }
             Btn(tr("Сохранить", "Save"), Modifier.weight(1f), enabled = title.isNotBlank() && (parseMoney(amount) ?: 0) > 0 && cat != 0L) {
-                c.write { saveBill(b.copy(title = title.trim(), amount = parseMoney(amount) ?: 0, every = every, sub = sub && !income, income = income, next = next, catId = cat, accountId = acc, active = active)) }; onClose() }
+                c.write { saveBill(b.copy(title = title.trim(), amount = parseMoney(amount) ?: 0, every = every, sub = sub && !income, income = income, next = next, catId = cat, accountId = acc, active = active, time = time)) }; onClose() }
         }
     }
 }
@@ -454,7 +484,7 @@ fun DebtsPage(d: Data, nav: Nav) {
 
 @Composable
 fun DamPage(d: Data, nav: Nav) {
-    val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+    val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
     val saves = d.accounts.filter { it.kind == Account.SAVE && !it.archived }
     val held = saves.sumOf { st.balanceMain(it) }
     val month = max(st.monthlySpend, 1)

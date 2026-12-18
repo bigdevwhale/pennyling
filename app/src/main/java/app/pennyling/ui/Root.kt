@@ -82,7 +82,7 @@ object Start { var tab = 0; var open: String? = null }
 /** A page over the tabs. */
 sealed class Screen {
     /** A record: new ([id] 0) of [kind], or an existing one to edit. */
-    data class Add(val id: Long = 0, val kind: Int = Tx.SPEND, val catId: Long = 0, val amount: Long = 0, val note: String = "") : Screen()
+    data class Add(val id: Long = 0, val kind: Int = Tx.SPEND, val catId: Long = 0, val amount: Long = 0, val note: String = "", val wish: Long = 0) : Screen()
     data class PetInfo(val id: Long) : Screen()
     data object Shop : Screen()
     data object Settings : Screen()
@@ -115,7 +115,7 @@ class Data(val s: Settings, val txs: List<Tx>, val cats: List<Cat>, val accounts
     val accById = accounts.associateBy { it.id }
     val team = Engine.team(pets)
     val leader = team.firstOrNull { it.slot == 0 } ?: pets.firstOrNull { it.hatched > 0 }
-    val ration = Ration.of(txs, bills, s.budget, s.payday, today, accounts.filter { it.kind == Account.SAVE }.map { it.id }.toSet())
+    val ration = Ration.of(txs, bills, s.budget, s.pay, today, accounts.filter { it.kind == Account.SAVE }.map { it.id }.toSet())
     val first = txs.minOfOrNull { it.day } ?: today
     fun saved(g: Goal) = moves.filter { it.kind == "goal" && it.refId == g.id }.sumOf { it.amount }
     fun paid(d: Debt) = moves.filter { it.kind == "debt" && it.refId == d.id }.sumOf { it.amount }
@@ -123,7 +123,7 @@ class Data(val s: Settings, val txs: List<Tx>, val cats: List<Cat>, val accounts
     val toAsk = if (s.worthDays <= 0) emptyList() else txs.filter { it.kind == Tx.SPEND && it.worth == 0 && it.billId == 0L && it.amount >= s.worthMin && today - it.day >= s.worthDays && today - it.day <= 45 }
     val activeCats = cats.filter { !it.archived }
     /** This week so far, for the quests' progress (#7). */
-    val week by lazy { app.pennyling.domain.WeekFacts(app.pennyling.domain.weekStart(today), txs, moves, wishes, bills, s.snow, accounts, s.budget, app.pennyling.domain.Period.of(today, s.payday).days) }
+    val week by lazy { app.pennyling.domain.WeekFacts(app.pennyling.domain.weekStart(today), txs, moves, wishes, bills, s.snow, accounts, s.budget, app.pennyling.domain.Period.of(today, s.pay).days) }
 }
 
 @Composable
@@ -143,7 +143,7 @@ fun Root(s: Settings) {
     val nav = remember { Nav().apply { tab = Start.tab } }
     var note by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { c.news.collect { note = it; delay(2600); note = null } }
-    LaunchedEffect(Unit) { c.tick() }
+    LaunchedEffect(Unit) { c.tick(); while (true) { kotlinx.coroutines.delay(5 * 60_000L); c.postDue() } }
     LaunchedEffect(Unit) { if (!app.pennyling.BuildConfig.SHOTS) while (true) { c.refreshOutside(); delay(30 * 60_000L) } }
     LaunchedEffect(Unit) {
         when (val o = Start.open) {

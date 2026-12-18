@@ -34,21 +34,21 @@ class EngineTest {
     private fun day(y: Int, m: Int, d: Int) = LocalDate.of(y, m, d).toEpochDay()
 
     @Test fun periodRunsFromPaydayToTheDayBefore() {
-        val p = Period.of(day(2026, 11, 11), 10)
+        val p = Period.of(day(2026, 11, 11), app.pennyling.domain.Pay(10))
         assertEquals(day(2026, 11, 10), p.start); assertEquals(day(2026, 12, 9), p.end)
-        val q = Period.of(day(2026, 11, 3), 10)
+        val q = Period.of(day(2026, 11, 3), app.pennyling.domain.Pay(10))
         assertEquals(day(2026, 10, 10), q.start); assertEquals(day(2026, 11, 9), q.end)
         // payday on the 31st falls on the last day of shorter months
-        val f = Period.of(day(2027, 2, 28), 31)
+        val f = Period.of(day(2027, 2, 28), app.pennyling.domain.Pay(31))
         assertEquals(day(2027, 2, 28), f.start); assertEquals(day(2027, 3, 30), f.end)
-        assertEquals(1, Period.of(day(2026, 11, 30), 1).left(day(2026, 11, 30)))
+        assertEquals(1, Period.of(day(2026, 11, 30), app.pennyling.domain.Pay(1)).left(day(2026, 11, 30)))
     }
 
     @Test fun rationKeepsMoneyForBillsStillToCome() {
         val today = day(2026, 11, 11)
         val txs = listOf(Tx(amount = 300_00, day = day(2026, 11, 10)), Tx(amount = 100_00, day = today))
         val rent = Bill(title = "rent", amount = 1000_00, next = day(2026, 11, 20))
-        val r = Ration.of(txs, listOf(rent), 3000_00, 10, today)
+        val r = Ration.of(txs, listOf(rent), 3000_00, app.pennyling.domain.Pay(10), today)
         // 3000 − 300 spent before − 1000 rent, over 29 days left
         assertEquals((1700_00L / 29) / 100 * 100, r.perDay)
         assertEquals(r.perDay - 100_00, r.left)
@@ -178,7 +178,7 @@ class EngineTest {
                 Tx(id = 1, amount = 10_000_00, kind = Tx.MOVE, accountId = 1, toAccountId = 2, day = 1, toFx = 98_00),   // 10 000 ₽ became 98 €
                 Tx(id = 2, amount = 500_00, accountId = 2, catId = 1, day = 2, fx = 5_00),                               // 5 € spent
                 Tx(id = 3, amount = 1_000_00, kind = Tx.MOVE, accountId = 1, toAccountId = 1, day = 3))
-            val st = Stats(txs.take(2), Span(0, 10, ""), emptyMap(), listOf(rub, eur), emptyList(), 0, 1)
+            val st = Stats(txs.take(2), Span(0, 10, ""), emptyMap(), listOf(rub, eur), emptyList(), 0, app.pennyling.domain.Pay(1))
             assertEquals(40_000_00, st.balance(rub))
             assertEquals(103_00, st.balance(eur))
             assertEquals(10_300_00, st.balanceMain(eur))

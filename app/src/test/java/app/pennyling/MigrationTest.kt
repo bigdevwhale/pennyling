@@ -33,10 +33,10 @@ class MigrationTest {
             db.execSQL("INSERT INTO Tx (id, amount, kind, catId, accountId, toAccountId, day, at, note, worth, billId, source) VALUES (1, 250, 0, 1, 1, 0, 20000, 0, 'tea', 1, 0, '')")
             db.version = 1
         }
-        val room = Room.databaseBuilder(ctx, Db::class.java, "old.db").addMigrations(Db.M1_2).allowMainThreadQueries().build()
+        val room = Room.databaseBuilder(ctx, Db::class.java, "old.db").addMigrations(Db.M1_2, Db.M2_3).allowMainThreadQueries().build()
         runBlocking {
             val t = room.dao().txList().single()
-            assertEquals(250L, t.amount); assertEquals(0L, t.fx); assertEquals(0L, t.worthDay); assertEquals(250L, t.own())
+            assertEquals(250L, t.amount); assertEquals(0L, t.fx); assertEquals(0L, t.worthDay); assertEquals(250L, t.own()); assertEquals(0L, t.oamt); assertEquals("", t.ocur)
             assertEquals("", room.dao().accountList().single().cur)
         }
         room.close()

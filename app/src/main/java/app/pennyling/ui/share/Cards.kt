@@ -138,14 +138,14 @@ class Painter(private val ctx: Context, private val d: Data, private val look: L
     }
 
     fun render(r: ShareReq): Pair<Bitmap, String> = when (r.kind) {
-        CardKind.PERIOD -> period(if (r.id > 0) Period.of(r.id, d.s.payday) else d.ration.period)
+        CardKind.PERIOD -> period(if (r.id > 0) Period.of(r.id, d.s.pay) else d.ration.period)
         CardKind.PET -> pet(r.id); CardKind.GOAL -> goal(r.id); CardKind.YEAR -> year(if (r.id > 0) r.id.toInt() else LocalDate.now().year)
         CardKind.BURROW -> burrowCard(); CardKind.COLLECTION -> collection()
     }
 
     private fun period(p: Period): Pair<Bitmap, String> {
         val (b, c) = base("${fmtDayShort(p.start)} – ${fmtDayShort(p.end)}")
-        val st = Stats(d.txs, Span(p.start, p.end, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+        val st = Stats(d.txs, Span(p.start, p.end, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
         val ok = d.s.budget > 0 && st.spent <= d.s.budget
         var y = top + 60
         c.t(if (p.end < d.today) (if (ok) tr("Перезимовали!", "We made it through winter!") else tr("Трудная зима позади", "A hard winter behind us")) else tr("Месяц в норке", "A month in the burrow"), 60f, y + 30, 76f)
@@ -200,7 +200,7 @@ class Painter(private val ctx: Context, private val d: Data, private val look: L
     private fun year(year: Int): Pair<Bitmap, String> {
         val (b, c) = base("$year")
         val from = LocalDate.of(year, 1, 1).toEpochDay(); val to = LocalDate.of(year, 12, 31).toEpochDay()
-        val st = Stats(d.txs, Span(from, to, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+        val st = Stats(d.txs, Span(from, to, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
         var y = top + 60
         c.t(tr("Год в норке", "A year in the burrow"), 60f, y + 30, 80f); y += 90
         c.facts(listOf(m(st.spent) to tr("потрачено", "spent"), (if (st.income > 0) "${(st.saveRate * 100).toInt()}%" else "–") to tr("сбережено", "kept"),

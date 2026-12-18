@@ -6,6 +6,22 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.10.0] - 2026-12-18
+
+- Money can come on any schedule: monthly on a date, weekly, every two weeks or every N days, weeks or months counted from the day it last came – a few times a week or once in two months; the ration, the budget and the chronicle follow it (#21).
+- The daily ration can be turned off for an income too irregular to budget: the home page then shows what came in and went out (#30).
+- The chronicle shows income by category: «Where it goes / Where it comes from» in Categories; the «spent» and «came in» tiles open them (#30).
+- A spend can be typed in another currency at the rate you exchanged at – for trips: pick the currency above the amount, it converts by itself and the journal shows both sums (#28).
+- A regular payment can have a time of day: a salary paid at noon is not in the ration in the morning (#24).
+- Wishes: a wish is marked bought only when the purchase is saved, at the price really paid; a decided wish can be edited, taken back to the attic or deleted (#27).
+- Settings: the budget, the ration and currencies are three short sections instead of one long one.
+
+<!-- tg
+Деньги могут приходить по любому расписанию: раз в месяц, каждую неделю, раз в 2 недели или раз в N дней, недель, месяцев. Паёк при нерегулярном доходе можно выключить.
+В летописи видно, откуда пришли деньги, по категориям. Траты в поездке можно записывать в валюте по своему курсу.
+У регулярного платежа есть время: зарплата к обеду не попадёт в утренний паёк. Купленные и отпущенные желания теперь можно поправить, вернуть на чердак или удалить.
+-->
+
 ## [1.9.0] - 2026-12-12
 
 - The chronicle has «Dates»: pick any days on a calendar, say from the 5th to the 10th of December, and see the spending, income, categories and habits of just those days; tap the dates to change them (#31). «All time» is now «All», so all five fit on the screen.

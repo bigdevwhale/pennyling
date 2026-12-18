@@ -115,8 +115,8 @@ fun StatsScreen(d: Data, nav: Nav) {
     var to by rememberSaveable { mutableStateOf(d.today) }
     var picking by remember { mutableStateOf(false) }
     val sk = SpanKind.entries[kind]
-    val span = if (sk == SpanKind.CUSTOM) Spans.custom(from, to) else Spans.of(sk, back, d.s.payday, d.first, d.today)
-    val st = remember(d, kind, back, from, to) { Stats(d.txs, span, d.catById, d.accounts, d.bills, d.s.budget, d.s.payday) }
+    val span = if (sk == SpanKind.CUSTOM) Spans.custom(from, to) else Spans.of(sk, back, d.s.pay, d.first, d.today)
+    val st = remember(d, kind, back, from, to) { Stats(d.txs, span, d.catById, d.accounts, d.bills, d.s.budget, d.s.pay) }
     if (picking) PeriodPicker(from, to, { picking = false }) { a, b -> from = a; to = b; picking = false }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp)) {
         Text(tr("Летопись", "Chronicle"), style = T.title, modifier = Modifier.padding(top = 10.dp))
@@ -140,6 +140,7 @@ fun StatsScreen(d: Data, nav: Nav) {
         Spacer(Modifier.height(10.dp))
         if (st.txs.isEmpty()) { Empty(tr("Здесь пока пусто. Записи появятся – появится и летопись.", "Nothing here yet. Records will bring the chronicle.")); return@Column }
         var view by rememberSaveable { mutableIntStateOf(0) }
+        var incomeView by rememberSaveable { mutableStateOf(false) }
         Segments(listOf(tr("Обзор", "Overview"), tr("Категории", "Categories"), tr("Привычки", "Habits"), tr("Капитал", "Wealth")), view, Modifier.padding(bottom = 12.dp)) { view = it }
         val infl = st.inflation()
         when (view) {
@@ -149,7 +150,9 @@ fun StatsScreen(d: Data, nav: Nav) {
             Triple(moneyR(st.income), tr("пришло", "came in"), null),
             Triple(if (st.income > 0) "${(st.saveRate * 100).roundToInt()}%" else "–", tr("осталось от дохода", "of income kept"), null),
             Triple(moneyR(st.perDay), tr("в среднем за день", "a day on average"), null),
-        ), icons = listOf(Icons.WALLET to C.acc, Icons.COIN to C.ok, Icons.PIGGY to C.gold, Icons.CAL to C.mute))
+        ), icons = listOf(Icons.WALLET to C.acc, Icons.COIN to C.ok, Icons.PIGGY to C.gold, Icons.CAL to C.mute),
+            // spent and came in open into their categories (#30)
+            onTap = { i -> when (i) { 0 -> { incomeView = false; view = 1 }; 1 -> if (st.income > 0) { incomeView = true; view = 1 } } })
 
         if (sk == SpanKind.PERIOD && back == 0 && d.s.budget > 0) {
             val (line, plan) = st.burn()
@@ -186,9 +189,11 @@ fun StatsScreen(d: Data, nav: Nav) {
         }
         }
         1 -> {
-        Section(tr("Куда уходит", "Where it goes"))
-        val cats = st.byCat()
-        Card {
+        // where it goes, or where it comes from: incomes by category too (#30)
+        Segments(listOf(tr("Куда уходит", "Where it goes"), tr("Откуда приходит", "Where it comes from")), if (incomeView) 1 else 0, Modifier.padding(bottom = 10.dp)) { incomeView = it == 1 }
+        val cats = st.byCat(income = incomeView)
+        if (cats.isEmpty()) Empty(if (incomeView) tr("Доходов за эти дни не записано", "No income recorded for these days") else tr("Трат за эти дни нет", "No spending these days"))
+        else Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Donut(cats.take(8).map { catColor(it.cat) to it.amount }, 120.dp)
                 Spacer(Modifier.width(14.dp))
@@ -201,10 +206,6 @@ fun StatsScreen(d: Data, nav: Nav) {
             }
             Spacer(Modifier.height(10.dp))
             cats.forEach { cs -> CatLine(cs, d, sk) { nav.filterCat = cs.cat?.id ?: 0; nav.tab = 1 } }
-        }
-        val inc = st.byCat(income = true)
-        if (inc.isNotEmpty()) Fold(Icons.COIN, C.ok, tr("Откуда приходит", "Where it comes from"), inc.firstOrNull()?.cat?.name) {
-            inc.forEach { cs -> Row2(cs.cat?.name ?: "–", "${(cs.share * 100).roundToInt()}%", money(cs.amount), lead = { CatMark(cs.cat, 34.dp, d.pets) }) }
         }
 
         if (infl.isNotEmpty()) Fold(Icons.UP, C.bad, tr("Личная инфляция", "Personal inflation"), tr("последние 3 месяца и 3 до них", "3 months against the 3 before")) {

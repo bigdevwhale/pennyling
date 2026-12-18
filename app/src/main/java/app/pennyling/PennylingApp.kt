@@ -20,6 +20,7 @@ import app.pennyling.domain.Cats
 import app.pennyling.domain.Engine
 import app.pennyling.domain.Lang
 import app.pennyling.domain.Money
+import app.pennyling.domain.Pay
 import app.pennyling.domain.Period
 import app.pennyling.domain.Perk
 import app.pennyling.domain.Pets
@@ -67,7 +68,7 @@ class AppContainer(context: Context) {
         if (dao.petList().none { it.species == "hamster" }) dao.insert(newPet("hamster", 0).copy(hatched = clock(), growth = Pets.HATCH))
         val t = clock()
         Money.set(currency)
-        settings.update { it.copy(onboarded = true, currency = currency, payday = payday, budget = budget, period = Period.of(t, payday).start,
+        settings.update { it.copy(onboarded = true, currency = currency, payday = payday, budget = budget, period = Period.of(t, Pay(payday)).start,
             questWeek = weekStart(t), quests = Quests.deal(weekStart(t), false, false)) }
     }
 
@@ -224,15 +225,17 @@ class AppContainer(context: Context) {
     private suspend fun postBills() {
         val t = clock()
         val curs = dao.accountList().associate { it.id to it.cur }
-        for (b in dao.billList().filter { it.active && it.next <= t }) {
+        val minute = java.time.LocalTime.now().let { it.hour * 60 + it.minute }
+        for (b in dao.billList().filter { it.active && Bills.due(it, t, minute) }) {
             var next = b.next
             // a bill is set in the main currency; on an account in another one it takes that much by the rate (#3)
             val cur = curs[b.accountId].orEmpty()
             val fx = if (Money.foreign(cur)) Money.conv(b.amount, "", cur) else 0L
             var n = 0
-            while (next <= t && n++ < 24) {
+            while ((next < t || next == t && (b.time < 0 || minute >= b.time)) && n++ < 24) {
+                val at = if (b.time >= 0) java.time.LocalDate.ofEpochDay(next).atTime(b.time / 60, b.time % 60).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() else System.currentTimeMillis()
                 dao.insert(Tx(amount = b.amount, kind = if (b.income) Tx.INCOME else Tx.SPEND, catId = b.catId, accountId = b.accountId, day = next,
-                    at = System.currentTimeMillis(), note = b.title, billId = b.id, source = "bill", worth = -1, fx = fx))
+                    at = at, note = b.title, billId = b.id, source = "bill", worth = -1, fx = fx))
                 next = Bills.step(b, next)
                 // a regular payment feeds its keeper too (no crumbs: nothing was done by hand)
                 val keeper = if (b.income) "" else dao.catList().firstOrNull { it.id == b.catId }?.keeper.orEmpty()
@@ -294,7 +297,7 @@ class AppContainer(context: Context) {
         val owned = dao.petList().map { it.species }.toSet()
         lay(Engine.finds(Engine.Life(txs, moves, wishes, bills, s, dao.heardList().count { it.state == 1 }), owned))
         val t = clock(); val monday = weekStart(t)
-        val period = Period.of(t, s.payday)
+        val period = Period.of(t, s.pay)
         val facts = WeekFacts(monday, txs, moves, wishes, bills, s.snow, dao.accountList(), s.budget, period.days)
         val ids = if (s.questWeek == monday) s.quests else Quests.deal(monday, dao.debtList().any { it.done == 0L }, bills.count { it.sub && it.active && !it.income } >= 2, s.worthDays > 0)
         val doneBefore = if (s.questWeek == monday) s.questsDone else emptySet()
@@ -306,15 +309,18 @@ class AppContainer(context: Context) {
     }
 
     /** Daily housekeeping: regular payments, a new period (and how the winter went), quests. */
+    /** Regular payments whose time has come today (#24): looked at every few minutes while the app is open. */
+    suspend fun postDue() = lock.withLock { postBills() }
+
     suspend fun tick() = lock.withLock {
         if (settings.now().onboarded) Cats.missing(dao.catList()).takeIf { it.isNotEmpty() }?.let { all ->
             dao.updateCats(all.filter { it.id != 0L }); all.filter { it.id == 0L }.forEach { dao.insert(it) } }
         postBills()
         val s = settings.now(); val t = clock()
-        val p = Period.of(t, s.payday)
+        val p = Period.of(t, s.pay)
         if (s.period != 0L && s.period < p.start) {
             // one or more periods ended: judge the last one that had any records
-            val last = Period.of(p.start - 1, s.payday)
+            val last = Period.of(p.start - 1, s.pay)
             val spent = dao.txList().filter { it.kind == Tx.SPEND && last.has(it.day) }.sumOf { it.amount }
             val any = dao.txList().any { last.has(it.day) }
             if (any) {

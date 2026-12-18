@@ -59,6 +59,27 @@ object Cats {
     }
 }
 
+/**
+ * When money comes (#21): monthly on [day] of the month ([every] empty), or every N days, weeks or months
+ * counted from [from] – a day it came. Several times a week is every 2–3 days; once in two months is "2m".
+ */
+data class Pay(val day: Int = 1, val every: String = "", val from: Long = 0) {
+    val monthly get() = every.isEmpty() || from <= 0
+}
+
+/** The stretch money must last, after «на»: «месяц», «неделю», «2 недели», «3 дня» (#21). */
+fun stretch(p: Pay): String {
+    if (p.monthly) return tr("месяц", "a month")
+    val e = Bills.every(p.every); val n = e.n.toLong()
+    if (n == 1L) return when (e.unit) { 'd' -> tr("день", "a day"); 'w' -> tr("неделю", "a week"); 'y' -> tr("год", "a year"); else -> tr("месяц", "a month") }
+    return when (e.unit) {
+        'd' -> tr("$n ${plural(n, "день", "дня", "дней")}", "$n days")
+        'w' -> tr("$n ${plural(n, "неделю", "недели", "недель")}", "$n weeks")
+        'y' -> tr("$n ${plural(n, "год", "года", "лет")}", "$n years")
+        else -> tr("$n ${plural(n, "месяц", "месяца", "месяцев")}", "$n months")
+    }
+}
+
 /** The pay period: from payday to the day before the next one. Its days are «winter» counting down to spring. */
 data class Period(val start: Long, val end: Long) {
     val days get() = (end - start + 1).toInt()
@@ -66,15 +87,30 @@ data class Period(val start: Long, val end: Long) {
     fun left(today: Long) = (end - today + 1).toInt().coerceAtLeast(1)
     /** 0 right after payday, 1 on its last day. */
     fun winter(today: Long) = ((today - start + .5f) / days).coerceIn(0f, 1f)
-    fun prev(payday: Int) = of(start - 1, payday)
-    fun next(payday: Int) = of(end + 1, payday)
+    fun prev(pay: Pay) = of(start - 1, pay)
+    fun next(pay: Pay) = of(end + 1, pay)
 
     companion object {
         private fun payOn(year: Int, month: Int, payday: Int): LocalDate {
             val first = LocalDate.of(year, month, 1)
             return first.withDayOfMonth(minOf(payday.coerceIn(1, 31), first.lengthOfMonth()))
         }
-        fun of(day: Long, payday: Int): Period {
+        fun of(day: Long, pay: Pay): Period {
+            if (!pay.monthly) {
+                val e = Bills.every(pay.every); val n = e.n.coerceAtLeast(1).toLong()
+                if (e.unit == 'd' || e.unit == 'w') {
+                    val len = n * (if (e.unit == 'w') 7 else 1)
+                    val s = pay.from + Math.floorDiv(day - pay.from, len) * len
+                    return Period(s, s + len - 1)
+                }
+                val months = n * (if (e.unit == 'y') 12 else 1)
+                val a = LocalDate.ofEpochDay(pay.from); val d = LocalDate.ofEpochDay(day)
+                var k = Math.floorDiv(java.time.temporal.ChronoUnit.MONTHS.between(a, d), months)
+                while (a.plusMonths(k * months).isAfter(d)) k--
+                while (!a.plusMonths((k + 1) * months).isAfter(d)) k++
+                return Period(a.plusMonths(k * months).toEpochDay(), a.plusMonths((k + 1) * months).toEpochDay() - 1)
+            }
+            val payday = pay.day
             val d = LocalDate.ofEpochDay(day)
             var s = payOn(d.year, d.monthValue, payday)
             if (s.isAfter(d)) { val p = d.minusMonths(1); s = payOn(p.year, p.monthValue, payday) }
@@ -98,7 +134,7 @@ data class Ration(
 
     companion object {
         /** [apart]: accounts whose spending has a budget of its own, the savings pots (#17, #12). */
-        fun of(txs: List<Tx>, bills: List<Bill>, budget: Long, payday: Int, today: Long, apart: Set<Long> = emptySet()): Ration {
+        fun of(txs: List<Tx>, bills: List<Bill>, budget: Long, payday: Pay, today: Long, apart: Set<Long> = emptySet()): Ration {
             val p = Period.of(today, payday)
             val spends = txs.filter { it.kind == Tx.SPEND && p.has(it.day) && it.accountId !in apart }
             val before = spends.filter { it.day < today }.sumOf { it.amount }
@@ -142,6 +178,9 @@ object Bills {
             else -> d.plusMonths(e.n.toLong()).toEpochDay()
         }
     }
+    /** Whether a bill is to be posted now: a day gone by, or today once its time has come (#24). */
+    fun due(b: Bill, today: Long, minute: Int): Boolean = b.next < today || b.next == today && (b.time < 0 || minute >= b.time)
+
     /** Days in from..to the bill falls on (from its next date on). */
     fun dueIn(b: Bill, from: Long, to: Long): List<Long> {
         val out = ArrayList<Long>(); var d = b.next; var guard = 0

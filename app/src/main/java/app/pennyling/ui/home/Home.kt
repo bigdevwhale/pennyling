@@ -78,7 +78,8 @@ fun HomeScreen(d: Data, nav: Nav) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Норка", "The burrow"), style = T.title)
                 val left = r.daysLeft
-                Text(if (left <= 1) tr("Завтра – зарплата", "Payday tomorrow") else tr("До зарплаты $left ${plural(left.toLong(), "день", "дня", "дней")}", "$left days to payday"), style = T.small)
+                Text(if (!d.s.ration) tr("День ${d.today - r.period.start + 1} из ${r.period.days}", "Day ${d.today - r.period.start + 1} of ${r.period.days}")
+                    else if (left <= 1) tr("Завтра – зарплата", "Payday tomorrow") else tr("До зарплаты $left ${plural(left.toLong(), "день", "дня", "дней")}", "$left days to payday"), style = T.small)
             }
             CrumbPill(d.s.crumbs) { nav.push(Screen.Shop) }
             Spacer(Modifier.width(4.dp))
@@ -90,8 +91,23 @@ fun HomeScreen(d: Data, nav: Nav) {
                 stock = if (d.s.budget > 0) r.pantry.toFloat() / d.s.budget else 1f, snowDay = snow) { nav.push(Screen.PetInfo(it.id)) }
         }
 
+        // without a ration (#30): what came in and went out this period, nothing to keep up with
+        if (!d.s.ration) {
+            val inP = d.txs.filter { it.kind == Tx.INCOME && r.period.has(it.day) }.sumOf { it.amount }
+            Row(Modifier.padding(top = 12.dp).fillMaxWidth().card(20.dp).clickable { nav.tab = 3 }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Пришло", "Came in"), style = T.small)
+                    Text(money(inP), style = T.num.copy(color = C.ok), maxLines = 1)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Ушло", "Went out"), style = T.small)
+                    Text(money(r.spent), style = T.num, maxLines = 1)
+                }
+                Icon(Icons.NEXT, C.mute, 20.dp, Modifier.padding(start = 4.dp))
+            }
+        }
         // today's ration: one number, the acorns, one line; the rest on tap
-        Row(Modifier.padding(top = 12.dp).fillMaxWidth().card(20.dp).clickable { ration = true }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (d.s.ration) Row(Modifier.padding(top = 12.dp).fillMaxWidth().card(20.dp).clickable { ration = true }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Паёк на сегодня", "Today's ration"), style = T.small)
                 Text(if (d.s.budget <= 0) "–" else if (r.over) "−" + money(-r.left) else money(r.left), style = T.num.copy(fontSize = T.num.fontSize * 1.25f, color = if (r.over) C.bad else C.ink), maxLines = 1)
@@ -100,7 +116,7 @@ fun HomeScreen(d: Data, nav: Nav) {
             Acorns(r.acorns, 24.dp)
             Icon(Icons.NEXT, C.mute, 20.dp, Modifier.padding(start = 4.dp))
         }
-        if (d.s.budget > 0) Column(Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)) {
+        if (d.s.budget > 0 && d.s.ration) Column(Modifier.padding(top = 8.dp, start = 4.dp, end = 4.dp)) {
             val used = (r.spent + r.reserved).toFloat() / d.s.budget
             val time = r.period.winter(d.today)
             Box(Modifier.fillMaxWidth()) {
@@ -109,7 +125,8 @@ fun HomeScreen(d: Data, nav: Nav) {
                 Box(Modifier.fillMaxWidth(time.coerceIn(0.01f, 1f)).height(6.dp), contentAlignment = Alignment.CenterEnd) { Box(Modifier.size(2.dp, 10.dp).background(C.ink.copy(alpha = .5f))) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                Text(tr("за месяц ${money(r.spent)} из ${money(d.s.budget)}", "${money(r.spent)} of ${money(d.s.budget)} this month"), style = T.tiny, modifier = Modifier.weight(1f))
+                Text(if (d.s.pay.monthly) tr("за месяц ${money(r.spent)} из ${money(d.s.budget)}", "${money(r.spent)} of ${money(d.s.budget)} this month")
+                    else tr("за срок ${money(r.spent)} из ${money(d.s.budget)}", "${money(r.spent)} of ${money(d.s.budget)} this stretch"), style = T.tiny, modifier = Modifier.weight(1f))
                 Text(tr("день ${d.today - r.period.start + 1} из ${r.period.days}", "day ${d.today - r.period.start + 1} of ${r.period.days}"), style = T.tiny)
             }
         }
@@ -141,7 +158,7 @@ fun HomeScreen(d: Data, nav: Nav) {
         Waiting(d, nav)
 
         // the pantry: six doors in one row, each with its one number
-        val all = app.pennyling.domain.Stats(d.txs, app.pennyling.domain.Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+        val all = app.pennyling.domain.Stats(d.txs, app.pennyling.domain.Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
         val goals = d.goals.filter { !it.archived && it.done == 0L }
         val debts = d.debts.filter { it.done == 0L }
         val save = d.accounts.filter { it.kind == app.pennyling.data.Account.SAVE && !it.archived }.sumOf { all.balanceMain(it) }

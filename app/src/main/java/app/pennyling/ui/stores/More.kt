@@ -44,6 +44,9 @@ import app.pennyling.data.Cat
 import app.pennyling.data.Heard
 import app.pennyling.data.Tx
 import app.pennyling.domain.Lang
+import app.pennyling.domain.Period
+import app.pennyling.domain.plural
+import app.pennyling.data.Bill
 import app.pennyling.domain.Money
 import app.pennyling.domain.Pets
 import app.pennyling.domain.Shop
@@ -104,7 +107,7 @@ fun accIcon(a: Account) = when (a.kind) { Account.CASH -> Icons.WALLET; Account.
 fun AccountsPage(d: Data, nav: Nav) {
     val c = LocalContext.current.container
     var edit by remember { mutableStateOf<Account?>(null) }
-    val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+    val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
     Page(tr("Счета", "Accounts"), { nav.pop() }, action = { Text(tr("Новый", "New"), style = T.smallB.copy(color = C.acc), modifier = Modifier.clickable { edit = Account(name = "", order = d.accounts.size) }.padding(10.dp)) }) {
         Text(money(st.worth()), style = T.big)
         Text(tr("всего на счетах", "across all accounts"), style = T.small)
@@ -252,7 +255,7 @@ private fun HeardCard(h: Heard, d: Data) {
 fun ReviewPage(d: Data, nav: Nav) {
     val c = LocalContext.current.container
     val monday = weekStart(d.today); val from = monday - 7; val to = monday - 1
-    val st = Stats(d.txs, Span(from, to, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+    val st = Stats(d.txs, Span(from, to, ""), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
     Page(tr("Разбор недели", "The week in review"), { nav.pop() }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Creature("owl", app.pennyling.domain.Stage.ADULT, Pose.WORK, 96.dp)
@@ -389,19 +392,80 @@ fun SettingsPage(d: Data, nav: Nav) {
         if (uri != null) scope.launch { val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } }.getOrNull().orEmpty()
             c.say(if (Backup.import(c, text)) tr("Норка восстановлена", "The burrow is restored") else tr("Это не копия Pennyling", "That's not a Pennyling backup")) } }
     Page(tr("Настройки", "Settings"), { nav.pop() }) {
-        Fold(Icons.ACORN, C.acc, tr("Месяц и бюджет", "The month and budget"), tr("зарплата ${s.payday}-го · ${money(s.budget)}", "payday on the ${s.payday} · ${money(s.budget)}")) {
-            Text(tr("День зарплаты – с него начинается месяц норки", "Payday – the burrow's month starts on it"), style = T.small)
-            Stepper(tr("${s.payday}-е число", "day ${s.payday}"), { c.write { settings.update { it.copy(payday = (it.payday - 1).coerceAtLeast(1)) } } }, { c.write { settings.update { it.copy(payday = (it.payday + 1).coerceAtMost(31)) } } })
+        val pay = s.pay
+        // money comes monthly on a date, weekly, fortnightly – or every N days, weeks or months from the day it last came (#21)
+        Fold(Icons.ACORN, C.acc, tr("Зарплата и бюджет", "Payday and budget"),
+            (if (pay.monthly) tr("зарплата ${s.payday}-го", "payday on the ${s.payday}") else {
+                val e = app.pennyling.domain.Bills.every(pay.every)
+                if (e.n == 1) when (e.unit) { 'd' -> tr("деньги каждый день", "money every day"); 'w' -> tr("деньги каждую неделю", "money every week"); else -> tr("деньги каждый месяц", "money every month") }
+                else tr("деньги ${everyLabel(pay.every)}", "money comes ${everyLabel(pay.every)}") })
+                + if (s.budget > 0) " · ${money(s.budget)}" else "") {
+            Text(tr("Как часто приходят деньги", "How often money comes"), style = T.sec, modifier = Modifier.padding(bottom = 6.dp))
+            val presets = listOf("" to tr("Раз в месяц", "Monthly"), Bill.WEEK to tr("Каждую неделю", "Weekly"), "2w" to tr("Раз в 2 недели", "Fortnightly"))
+            var own by remember { mutableStateOf(!pay.monthly && presets.none { it.first == s.payEvery }) }
+            fun setEvery(code: String) = c.write { settings.update { it.copy(payEvery = code, payFrom = if (code.isNotEmpty() && it.payFrom <= 0) d.today else it.payFrom) } }
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                presets.forEach { (k, l) -> Chip(l, !own && (if (k.isEmpty()) pay.monthly else s.payEvery == k && !pay.monthly)) { own = false; setEvery(k) } }
+                Chip(tr("Свой срок", "Custom"), own) { if (!own) { own = true; setEvery(if (pay.monthly) "3d" else s.payEvery) } }
+            }
+            if (own && !pay.monthly) {
+                val e = app.pennyling.domain.Bills.every(s.payEvery); val n = e.n.toLong()
+                Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Раз в", "Every"), style = T.body)
+                    Ghost("−", Modifier.padding(start = 8.dp), small = true) { setEvery(e.copy(n = (e.n - 1).coerceAtLeast(1)).code) }
+                    Text(e.n.toString(), style = T.bodyB, modifier = Modifier.padding(horizontal = 10.dp))
+                    Ghost("+", small = true) { setEvery(e.copy(n = (e.n + 1).coerceAtMost(99)).code) }
+                }
+                Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf('d' to tr(plural(n, "день", "дня", "дней"), if (n == 1L) "day" else "days"), 'w' to tr(plural(n, "неделю", "недели", "недель"), if (n == 1L) "week" else "weeks"),
+                        'm' to tr(plural(n, "месяц", "месяца", "месяцев"), if (n == 1L) "month" else "months")).forEach { (u, l) -> Chip(l, e.unit == u) { setEvery(e.copy(unit = u).code) } }
+                }
+                Text(tr("Деньги приходят несколько раз в неделю? Поставьте раз в 2–3 дня. Совсем без расписания – выключите паёк ниже.",
+                    "Money comes a few times a week? Set every 2–3 days. No schedule at all – turn the ration off below."), style = T.tiny, modifier = Modifier.padding(top = 6.dp))
+            }
+            if (pay.monthly) {
+                Text(tr("День зарплаты – с него начинается месяц норки", "Payday – the burrow's month starts on it"), style = T.small, modifier = Modifier.padding(top = 10.dp))
+                Stepper(tr("${s.payday}-е число", "day ${s.payday}"), { c.write { settings.update { it.copy(payday = (it.payday - 1).coerceAtLeast(1)) } } }, { c.write { settings.update { it.copy(payday = (it.payday + 1).coerceAtMost(31)) } } })
+            } else {
+                Text(tr("Последний раз деньги пришли", "Money last came"), style = T.small, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                // the date it came, as typed; the periods before and after are counted from it
+                val last = s.payFrom.coerceAtMost(d.today)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Ghost("−", small = true) { c.write { settings.update { it.copy(payFrom = last - 1) } } }
+                    Text(fmtDay(last), style = T.bodyB, modifier = Modifier.weight(1f).padding(horizontal = 8.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Ghost("+", small = true, color = if (last < d.today) C.ink else C.line) { if (last < d.today) c.write { settings.update { it.copy(payFrom = last + 1) } } }
+                }
+                Text(tr("Следующий раз – ${fmtDay(Period.of(d.today, pay).end + 1)}", "Next time – ${fmtDay(Period.of(d.today, pay).end + 1)}"), style = T.tiny, modifier = Modifier.padding(top = 4.dp))
+            }
             var b by remember { mutableStateOf(if (s.budget > 0) plainMoney(s.budget) else "") }
-            MoneyField(tr("Бюджет на месяц – все траты вместе с платежами", "The month's budget – all spending with bills"), b, { b = it; parseMoney(it)?.let { v -> c.write { settings.update { st -> st.copy(budget = v) } } } })
-            val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, s.budget, s.payday)
-            if (st.monthlySpend > 0) Text(tr("Обычно уходит ${money(st.monthlySpend)} в месяц", "Usually ${money(st.monthlySpend)} goes a month"), style = T.small, modifier = Modifier.padding(top = 6.dp))
-            Text(tr("Валюта", "Currency"), style = T.sec, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            Spacer(Modifier.height(6.dp))
+            MoneyField(tr("Бюджет на ${app.pennyling.domain.stretch(pay)} – все траты вместе с платежами", "The budget for ${app.pennyling.domain.stretch(pay)} – all spending with bills"), b, { b = it; parseMoney(it)?.let { v -> c.write { settings.update { st -> st.copy(budget = v) } } } })
+            val st = Stats(d.txs, Span(d.first, d.today, ""), d.catById, d.accounts, d.bills, s.budget, s.pay)
+            if (st.monthlySpend > 0) {
+                // the budget isn't rescaled when the period changes: what usually goes in the new one, as a hint
+                val per = st.monthlySpend * Period.of(d.today, pay).days / 30
+                Text(if (pay.monthly) tr("Обычно уходит ${money(st.monthlySpend)} в месяц", "Usually ${money(st.monthlySpend)} goes a month")
+                    else tr("Обычно уходит ${money(st.monthlySpend)} в месяц – это около ${app.pennyling.domain.moneyR(per)} за ${app.pennyling.domain.stretch(pay)}", "Usually ${money(st.monthlySpend)} goes a month – about ${app.pennyling.domain.moneyR(per)} for ${app.pennyling.domain.stretch(pay)}"),
+                    style = T.small, modifier = Modifier.padding(top = 6.dp))
+            }
+        }
+        // an income too irregular to plan by: the ration can be put away, like «Worth it?» (#30)
+        Fold(Icons.CAL, C.ok, tr("Паёк на день", "The daily ration"), if (s.ration) tr("показывается на главной", "shown on the home page") else tr("выключен – на главной пришло и ушло", "off – the home page shows in and out")) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("Остаток бюджета на каждый день. Если доход нерегулярный и бюджет не загадать – выключите: на главной будет просто, сколько пришло и ушло.",
+                    "What's left of the budget for each day. With an income too irregular to budget, turn it off: the home page then shows simply what came in and went out."), style = T.small, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                androidx.compose.material3.Switch(s.ration, { v -> c.write { settings.update { it.copy(ration = v) } } })
+            }
+        }
+        // the main currency and the others: accounts kept in them, spends on a trip (#3, #28)
+        val others = s.rates.keys.filter { Money.foreign(it) }.sorted()
+        Fold(Icons.COIN, C.gold, tr("Валюты", "Currencies"), (listOf(Money.cur.sign) + others.map { Money.of(it).sign }).joinToString(" · ")) {
+            Text(tr("Основная", "Main"), style = T.sec, modifier = Modifier.padding(bottom = 4.dp))
             Ghost("${Money.cur.sign} · ${if (Lang.ru) Money.cur.ru else Money.cur.en}", Modifier.fillMaxWidth(), small = true) { cur = true }
             // other currencies: for accounts kept in them, a savings pot in euros, say (#3)
             Text(tr("Другие валюты", "Other currencies"), style = T.sec, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-            Text(tr("Отметьте валюты, в которых у вас есть счета, и укажите курс. Счёт в такой валюте заводится в «Счетах»; бюджет и летопись считают всё в основной валюте.",
-                "Mark the currencies you keep accounts in and set the rate. An account in one is made in Accounts; the budget and the chronicle count everything in the main currency."), style = T.small)
+            Text(tr("Для счетов в другой валюте и трат в поездке. Укажите курс, по которому меняли, – при записи валюту можно выбрать над суммой, в основную пересчитается само.",
+                "For accounts in another currency and spends on a trip. Set the rate you exchanged at – pick the currency above the amount when logging, it converts by itself."), style = T.small)
             s.rates.filterKeys { Money.foreign(it) }.toSortedMap().forEach { (code, rate) -> key(code) {
                 val f = Money.of(code)
                 var r by remember(code) { mutableStateOf(if (rate > 0) plainRate(rate) else "") }

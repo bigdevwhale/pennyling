@@ -138,11 +138,11 @@ fun Tile(value: String, label: String, modifier: Modifier = Modifier, delta: Str
 }
 
 @Composable
-fun TileGrid(items: List<Triple<String, String, String?>>, cols: Int = 2, icons: List<Pair<Icons, Color>> = emptyList()) {
+fun TileGrid(items: List<Triple<String, String, String?>>, cols: Int = 2, icons: List<Pair<Icons, Color>> = emptyList(), onTap: ((Int) -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.chunked(cols).forEachIndexed { r, row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEachIndexed { k, (v, l, d) -> val ic = icons.getOrNull(r * cols + k); Tile(v, l, Modifier.weight(1f), d, d?.startsWith("−") != true, ic?.first, ic?.second ?: C.acc) }
+                row.forEachIndexed { k, (v, l, d) -> val ic = icons.getOrNull(r * cols + k); Tile(v, l, Modifier.weight(1f).then(if (onTap != null) Modifier.clip(RoundedCornerShape(18.dp)).clickable { onTap(r * cols + k) } else Modifier), d, d?.startsWith("−") != true, ic?.first, ic?.second ?: C.acc) }
                 repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }

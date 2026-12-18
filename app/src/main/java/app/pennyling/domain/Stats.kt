@@ -18,7 +18,7 @@ data class Span(val from: Long, val to: Long, val label: String) {
 enum class SpanKind { PERIOD, MONTH, YEAR, ALL, CUSTOM }
 
 object Spans {
-    fun of(kind: SpanKind, back: Int, payday: Int, first: Long, today: Long = today()): Span = when (kind) {
+    fun of(kind: SpanKind, back: Int, payday: Pay, first: Long, today: Long = today()): Span = when (kind) {
         SpanKind.PERIOD -> { var p = Period.of(today, payday); repeat(back) { p = p.prev(payday) }
             Span(p.start, p.end, "${fmtDayShort(p.start)} – ${fmtDayShort(p.end)}") }
         SpanKind.MONTH -> { val m = LocalDate.ofEpochDay(today).withDayOfMonth(1).minusMonths(back.toLong())
@@ -41,7 +41,7 @@ object Spans {
 data class CatSum(val cat: Cat?, val amount: Long, val count: Int, val share: Float, val before: Long)
 
 /** Numbers about records in a span. [all] is every record, for comparisons and history. */
-class Stats(val all: List<Tx>, val span: Span, val cats: Map<Long, Cat>, val accounts: List<Account>, val bills: List<Bill>, val budget: Long, val payday: Int) {
+class Stats(val all: List<Tx>, val span: Span, val cats: Map<Long, Cat>, val accounts: List<Account>, val bills: List<Bill>, val budget: Long, val payday: Pay) {
     val txs = all.filter { span.has(it.day) }
     val spends = txs.filter { it.kind == Tx.SPEND }
     val incomes = txs.filter { it.kind == Tx.INCOME }

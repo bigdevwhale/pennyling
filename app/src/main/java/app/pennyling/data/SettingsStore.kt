@@ -45,7 +45,13 @@ data class Settings(
     val hideSums: Boolean = false,               // on shared cards
     val rates: Map<String, Double> = emptyMap(), // other currencies for accounts: main units for one of each (#3)
     val worthMin: Long = 0,                      // ask «worth it?» only of spends from this much; 0 = of all (#29)
+    val ration: Boolean = true,                  // the daily ration from a budget; off for an income too irregular to plan (#30)
+    val payCur: String = "",                     // the currency spends are typed in on a trip, "" – the main one (#28)
+    val payEvery: String = "",                   // money comes every N days/weeks/months ("3d", "2w", "2m"); "" – monthly on [payday] (#21)
+    val payFrom: Long = 0,                       // a day it came, to count [payEvery] from
 ) {
+    val pay get() = app.pennyling.domain.Pay(payday, payEvery, payFrom)
+
     fun json(): JSONObject = JSONObject().apply {
         put("onboarded", onboarded); put("currency", currency); put("payday", payday); put("budget", budget); put("crumbs", crumbs)
         put("items", JSONArray(items.toList())); put("hidden", JSONArray(hidden.toList())); put("theme", theme); put("inbox", JSONArray(inbox))
@@ -56,14 +62,14 @@ data class Settings(
         put("town", town); if (!lat.isNaN()) { put("lat", lat); put("lon", lon) }; put("guessed", guessed); put("outside", outside)
         put("cardBg", cardBg); put("hideSums", hideSums)
         put("rates", JSONObject().apply { rates.forEach { (k, v) -> put(k, v) } })
-        put("worthMin", worthMin)
+        put("worthMin", worthMin); put("ration", ration); put("payCur", payCur); put("payEvery", payEvery); put("payFrom", payFrom)
     }
 
     companion object {
         fun of(j: JSONObject): Settings {
             fun list(k: String) = j.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
             fun set(k: String) = list(k).toSet()
-            return Settings(j.optBoolean("onboarded"), j.optString("currency", "RUB"), j.optInt("payday", 1), j.optLong("budget"), j.optInt("crumbs"),
+            return Settings(j.optBoolean("onboarded"), j.optString("currency", "RUB"), j.optInt("payday", 1).let { if (it in 1..31) it else 1 }, j.optLong("budget"), j.optInt("crumbs"),
                 set("items"), set("hidden"), j.optString("theme", "system"), list("inbox"), set("seen"), j.optLong("questWeek"), list("quests"), set("questsDone"),
                 list("snow").mapNotNull { it.toLongOrNull() }.toSet(), set("banks"), set("heardApps"), j.optLong("hourly"), j.optLong("roundTo", 10000),
                 j.optInt("worthDays", 7), j.optInt("coolDays", 30), j.optInt("evening", 21), j.optLong("period"), j.optInt("won"), j.optInt("winters"),
@@ -71,7 +77,7 @@ data class Settings(
                 j.optString("town"), j.optDouble("lat", Double.NaN), j.optDouble("lon", Double.NaN), j.optBoolean("guessed"), j.optString("outside"),
                 j.optInt("cardBg"), j.optBoolean("hideSums"),
                 j.optJSONObject("rates")?.let { r -> r.keys().asSequence().associateWith { r.optDouble(it, 1.0) } } ?: emptyMap(),
-                j.optLong("worthMin"))
+                j.optLong("worthMin"), j.optBoolean("ration", true), j.optString("payCur"), j.optString("payEvery"), j.optLong("payFrom"))
         }
     }
 }

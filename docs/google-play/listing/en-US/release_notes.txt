@@ -1,2 +1,6 @@
-• The chronicle has «Dates»: pick any days on a calendar, say from the 5th to the 10th of December, and see the spending, income, categories and habits of just those days.
-• Tap the dates to change them.
+• Money comes on your schedule: monthly, weekly, every two weeks or every N days, weeks or months.
+• The daily ration can be turned off for an irregular income.
+• The chronicle shows income by category.
+• Trip spends in another currency at your own rate.
+• Regular payments can have a time of day.
+• Decided wishes can be edited, taken back or deleted; a purchase is saved at the real price.

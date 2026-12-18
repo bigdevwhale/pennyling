@@ -78,6 +78,7 @@ fun TxRow(t: Tx, d: Data, withDay: Boolean = false, onClick: () -> Unit) {
                 if (t.source == "crow") add(tr("от вороны", "from the crow"))
                 when (t.worth) { 1 -> add("♥"); 3 -> add(tr("не стоило", "not worth it")) }
                 if (t.fx != 0L) add("≈ " + money(t.amount))
+                if (t.oamt != 0L) add(money(t.oamt, t.ocur))
             }
             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = T.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

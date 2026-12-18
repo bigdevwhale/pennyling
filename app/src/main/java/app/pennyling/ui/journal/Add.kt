@@ -55,6 +55,7 @@ import app.pennyling.domain.fmtDayShort
 import app.pennyling.domain.money
 import app.pennyling.domain.parseMoney
 import app.pennyling.domain.plainMoney
+import app.pennyling.domain.plainRate
 import app.pennyling.domain.tr
 import app.pennyling.ui.Data
 import app.pennyling.ui.Nav
@@ -83,14 +84,16 @@ fun AddPage(scr: Screen.Add, d: Data, nav: Nav) {
     val old = d.txs.firstOrNull { it.id == scr.id }
     var kind by rememberSaveable { mutableStateOf(old?.kind ?: scr.kind) }
     // the amount is typed in the account's currency (#3)
-    var amount by rememberSaveable { mutableStateOf(old?.let { plainMoney(it.own()) } ?: if (scr.amount > 0) plainMoney(scr.amount) else "") }
+    var amount by rememberSaveable { mutableStateOf(old?.let { plainMoney(if (it.oamt != 0L) it.oamt else it.own()) } ?: if (scr.amount > 0) plainMoney(scr.amount) else "") }
+    // on a trip: a spend typed in another currency by the rate set in the settings, from a main-currency account (#28)
+    var ocur by rememberSaveable { mutableStateOf(old?.ocur ?: d.s.payCur.takeIf { Money.foreign(it) && (d.s.rates[it] ?: 0.0) > 0 && scr.amount == 0L }.orEmpty()) }
     var catId by rememberSaveable { mutableLongStateOf(old?.catId ?: scr.catId) }
     val accs = d.accounts.filter { !it.archived }
     var acc by rememberSaveable { mutableLongStateOf(old?.accountId ?: (accs.firstOrNull { it.kind == app.pennyling.data.Account.CARD } ?: accs.firstOrNull())?.id ?: 0L) }
     var toAcc by rememberSaveable { mutableLongStateOf(old?.toAccountId ?: accs.firstOrNull { it.id != acc }?.id ?: 0L) }
     fun curOf(id: Long) = d.accById[id]?.cur.orEmpty().takeIf { Money.foreign(it) }.orEmpty()
     // another currency: what it came to in the main one, and what a transfer brought to the other account; "" – by the rate
-    var mainOver by rememberSaveable { mutableStateOf(old?.takeIf { it.fx != 0L }?.let { plainMoney(it.amount) } ?: "") }
+    var mainOver by rememberSaveable { mutableStateOf(old?.takeIf { it.fx != 0L || it.oamt != 0L }?.let { plainMoney(it.amount) } ?: "") }
     var toOver by rememberSaveable { mutableStateOf(old?.takeIf { it.kind == Tx.MOVE && curOf(it.accountId) != curOf(it.toAccountId) }?.let { plainMoney(it.toOwn()) } ?: "") }
     var day by rememberSaveable { mutableLongStateOf(old?.day ?: d.today) }
     var note by rememberSaveable { mutableStateOf(old?.note ?: scr.note) }
@@ -104,7 +107,8 @@ fun AddPage(scr: Screen.Add, d: Data, nav: Nav) {
     var newKeeper by remember { mutableStateOf("") }
     val cats = d.activeCats.filter { it.income == (kind == Tx.INCOME) }
     val value = parseMoney(amount) ?: 0L
-    val src = curOf(acc); val dst = if (kind == Tx.MOVE) curOf(toAcc) else src
+    val trip = kind != Tx.MOVE && curOf(acc).isEmpty() && Money.foreign(ocur)
+    val src = if (trip) ocur else curOf(acc); val dst = if (kind == Tx.MOVE) curOf(toAcc) else src
     val arrive = if (dst == src) value else parseMoney(toOver) ?: Money.conv(value, src, dst)
     val mainAmt = when {
         src.isEmpty() -> value
@@ -120,9 +124,12 @@ fun AddPage(scr: Screen.Add, d: Data, nav: Nav) {
         if (!ok) return
         val t = Tx(id = old?.id ?: 0, amount = mainAmt, kind = kind, catId = if (kind == Tx.MOVE) 0 else catId, accountId = acc, toAccountId = if (kind == Tx.MOVE) toAcc else 0,
             day = day, at = old?.at ?: System.currentTimeMillis(), note = note.trim(), worth = old?.worth ?: if (kind == Tx.SPEND) 0 else -1, billId = old?.billId ?: 0, source = old?.source ?: "",
-            worthDay = old?.worthDay ?: 0, fx = if (src.isNotEmpty()) value else 0, toFx = if (kind == Tx.MOVE && dst.isNotEmpty()) arrive else 0)
+            worthDay = old?.worthDay ?: 0, fx = if (!trip && src.isNotEmpty()) value else 0, toFx = if (kind == Tx.MOVE && dst.isNotEmpty()) arrive else 0,
+            ocur = if (trip) ocur else "", oamt = if (trip) value else 0)
         c.write {
             if (old == null) {
+                // a wish bought from the attic: marked bought now, at the price really paid (#27)
+                d.wishes.firstOrNull { it.id == scr.wish && it.state == 0 }?.let { decideWish(it.copy(price = mainAmt), 1, null) }
                 addTx(t)
                 if (kind == Tx.SPEND && day in d.s.snow) unSnow(day)
                 val keeper = d.catById[catId]?.keeper.orEmpty()
@@ -152,6 +159,18 @@ fun AddPage(scr: Screen.Add, d: Data, nav: Nav) {
             // the amount
             val col = when (kind) { Tx.INCOME -> C.ok; Tx.MOVE -> C.mute; else -> C.ink }
             Text(money(if (amount.isEmpty()) 0 else value, src), style = T.big.copy(color = if (amount.isEmpty()) C.line else col), modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp), textAlign = TextAlign.Center, maxLines = 1)
+            val tripCurs = d.s.rates.filter { Money.foreign(it.key) && it.value > 0 }.keys.sorted()
+            if (kind != Tx.MOVE && curOf(acc).isEmpty() && tripCurs.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+                    (listOf("") + tripCurs).forEach { code ->
+                        val f = Money.acc(code)
+                        Chip(if (code.isEmpty()) f.sign else "${f.sign} · ${tr("по курсу", "by rate")} ${plainRate(d.s.rates[code] ?: 1.0)}", (if (trip) ocur else "") == code) {
+                            ocur = code; mainOver = ""
+                            if (old == null) c.write { settings.update { it.copy(payCur = code) } }
+                        }
+                    }
+                }
+            }
             if (kind != Tx.MOVE && src.isNotEmpty()) {
                 FxLine(tr("В основной валюте", "In the main currency"), mainOver, Money.toMain(value, src), "") { mainOver = it }
                 Spacer(Modifier.height(12.dp))

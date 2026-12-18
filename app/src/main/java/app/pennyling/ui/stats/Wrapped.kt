@@ -47,7 +47,7 @@ import java.time.LocalDate
 @Composable
 fun WrappedPage(year: Int, d: Data, nav: Nav) {
     val from = LocalDate.of(year, 1, 1).toEpochDay(); val to = LocalDate.of(year, 12, 31).toEpochDay()
-    val st = Stats(d.txs, Span(from, to, "$year"), d.catById, d.accounts, d.bills, d.s.budget, d.s.payday)
+    val st = Stats(d.txs, Span(from, to, "$year"), d.catById, d.accounts, d.bills, d.s.budget, d.s.pay)
     Page(tr("Год в норке · $year", "A year in the burrow · $year"), { nav.pop() }) {
         if (st.txs.isEmpty()) { Empty(tr("В этом году записей нет", "No records this year")); return@Page }
         @Composable fun Leaf(bg: Color, content: @Composable () -> Unit) {
