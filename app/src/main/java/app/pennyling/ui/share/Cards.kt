@@ -125,7 +125,7 @@ class Painter(private val ctx: Context, private val d: Data, private val look: L
         app.pennyling.ui.art.drawSky(this, r, app.pennyling.ui.art.Sky.of(d.s), .3f, d.ration.period.winter(d.today))
         Art.get(ctx, "burrow_bg")?.asAndroidBitmap()?.let { drawBitmap(it, Rect(0, 0, it.width, it.height), r, Paint(Paint.FILTER_BITMAP_FLAG)) }
         val items = d.s.items - d.s.hidden
-        for (it in Shop.all.filter { it.id in items }.sortedBy { if (it.wall) 0 else 1 }) {
+        for (it in Shop.depth.filter { it.id in items }) {
             val img = Art.item(ctx, it.id)?.asAndroidBitmap() ?: continue
             val w = r.width() * it.w; val h = w * img.height / img.width
             val x = r.left + r.width() * it.x - w / 2; val y = r.top + if (it.wall) r.height() * it.y - h / 2 else r.height() * it.y - h

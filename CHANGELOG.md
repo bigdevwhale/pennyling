@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [1.10.1] - 2026-12-23
+
+- Weekly tasks count records edited later: a note added to a record made earlier now completes «5 records with a note» (#33).
+- The furniture in the burrow is one and a half times bigger and stands in new places, so the pets don't hide it (#32).
+
+<!-- tg
+Мебель в норке стала крупнее и стоит по-новому: питомцы её больше не загораживают
+Задания недели засчитываются и после правки записи – например, если заметку добавили позже
+-->
+
 ## [1.10.0] - 2026-12-18
 
 - Money can come on any schedule: monthly on a date, weekly, every two weeks or every N days, weeks or months counted from the day it last came – a few times a week or once in two months; the ration, the budget and the chronicle follow it (#21).

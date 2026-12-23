@@ -55,7 +55,7 @@ fun BurrowScene(team: List<Pet>, items: Set<String>, pose: Pose, modifier: Modif
                 drawRect(Brush.verticalGradient(listOf(Color(0xFFC98A4A), Color(0xFFA86A34))), size = size.copy(height = size.height * .68f))
                 drawRect(Color(0xFF7A4E2A), Offset(0f, size.height * .68f), size.copy(height = size.height * .32f))
             }
-            val shown = Shop.all.filter { it.id in items || it.id == preview }.sortedBy { if (it.wall) 0 else 1 }
+            val shown = Shop.depth.filter { it.id in items || it.id == preview }
             for (it in shown) {
                 val img = Art.item(ctx, it.id) ?: continue
                 val w = size.width * it.w; val h = w * img.height / img.width

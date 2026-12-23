@@ -143,7 +143,8 @@ class AppContainer(context: Context) {
     /** Categories dragged into a new order: [ids] are the ones shown, in their new order. */
     suspend fun reorderCats(ids: List<Long>) = lock.withLock { dao.updateCats(Cats.reorder(dao.catList(), ids)) }
 
-        suspend fun updateTx(t: Tx) = lock.withLock { dao.update(t) }
+    /** An edited record counts for the quests too: a note may be added later (#33). */
+    suspend fun updateTx(t: Tx) = lock.withLock { dao.update(t); afterAct() }
     suspend fun deleteTx(id: Long) = lock.withLock { dao.deleteTx(id) }
 
     /** «Spent nothing today»: a snow day. */

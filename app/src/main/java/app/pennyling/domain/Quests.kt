@@ -70,23 +70,25 @@ data class Item(val id: String, val ru: String, val en: String, val price: Int, 
 
 object Shop {
     val all = listOf(
-        Item("shelf", "Полка с вареньем", "Jam shelf", 100, .46f, .3f, .15f, true),
-        Item("fern", "Папоротник", "Fern", 120, .965f, .99f, .07f, false),
-        Item("clock", "Часы", "Wall clock", 140, .63f, .24f, .065f, true),
-        Item("lantern", "Фонарь", "Lantern", 160, .875f, .22f, .05f, true),
-        Item("barrels", "Бочки", "Barrels", 180, .245f, .71f, .07f, false),
-        Item("garland", "Сушёные грибы", "Dried mushrooms", 200, .3f, .13f, .14f, true),
-        Item("painting", "Картина с дубом", "Oak painting", 230, .76f, .32f, .085f, true),
-        Item("sacks", "Мешки с зерном", "Grain sacks", 260, .565f, .71f, .085f, false),
-        Item("sled", "Санки", "Sled", 280, .8f, .47f, .09f, true),
-        Item("abacus", "Счёты", "Abacus", 300, .315f, .71f, .055f, false),
-        Item("stove", "Печка", "Stove", 340, .125f, .71f, .09f, false),
-        Item("armchair", "Кресло", "Armchair", 380, .885f, .99f, .1f, false),
-        Item("books", "Книжный шкаф", "Bookcase", 420, .69f, .71f, .085f, false),
-        Item("hammock", "Гамак", "Hammock", 460, .3f, .44f, .12f, true),
-        Item("desk", "Конторка", "Writing desk", 520, .8f, .71f, .085f, false),
-        Item("chest", "Сундук", "Chest", 600, .385f, .71f, .07f, false),
+        Item("shelf", "Полка с вареньем", "Jam shelf", 100, .485f, .3f, .19f, true),
+        Item("fern", "Папоротник", "Fern", 120, .945f, .8f, .09f, false),
+        Item("clock", "Часы", "Wall clock", 140, .63f, .22f, .08f, true),
+        Item("lantern", "Фонарь", "Lantern", 160, .875f, .22f, .065f, true),
+        Item("barrels", "Бочки", "Barrels", 180, .2f, .715f, .105f, false),
+        Item("garland", "Сушёные грибы", "Dried mushrooms", 200, .3f, .13f, .16f, true),
+        Item("painting", "Картина с дубом", "Oak painting", 230, .75f, .32f, .11f, true),
+        Item("sacks", "Мешки с зерном", "Grain sacks", 260, .655f, .99f, .1f, false),
+        Item("sled", "Санки", "Sled", 280, .83f, .465f, .12f, true),
+        Item("abacus", "Счёты", "Abacus", 300, .345f, .995f, .075f, false),
+        Item("stove", "Печка", "Stove", 340, .085f, .72f, .115f, false),
+        Item("armchair", "Кресло", "Armchair", 380, .91f, .99f, .14f, false),
+        Item("books", "Книжный шкаф", "Bookcase", 420, .7f, .715f, .14f, false),
+        Item("hammock", "Гамак", "Hammock", 460, .3f, .39f, .17f, true),
+        Item("desk", "Конторка", "Writing desk", 520, .835f, .72f, .125f, false),
+        Item("chest", "Сундук", "Chest", 600, .325f, .715f, .12f, false),
     )
     val byId = all.associateBy { it.id }
+    /** From the back to the front: the walls first, then the floor by how near a thing stands. */
+    val depth = all.sortedBy { if (it.wall) 0f else it.y }
     const val EGG = 400
 }
